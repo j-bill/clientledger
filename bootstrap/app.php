@@ -16,6 +16,8 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware) {
         $middleware->statefulApi();
+        // Token-auth endpoints: guests get 401 JSON, not a redirect to a missing login route.
+        $middleware->redirectGuestsTo(fn ($request) => $request->is('mcp', 'mcp/*', 'api/*') ? null : route('login'));
         $middleware->alias([
             'ability' => CheckForAnyAbility::class,
         ]);

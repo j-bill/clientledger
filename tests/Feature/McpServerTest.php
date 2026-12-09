@@ -87,6 +87,11 @@ class McpServerTest extends TestCase
         $this->rpc($wrong, 'ping')->assertForbidden();
     }
 
+    public function test_guest_without_json_accept_header_gets_401_not_login_redirect(): void
+    {
+        $this->post('/mcp', [], ['Accept' => '*/*'])->assertUnauthorized();
+    }
+
     public function test_real_token_books_through_http_as_its_user(): void
     {
         $token = $this->freelancer->createToken('x', ['mcp'])->plainTextToken;
