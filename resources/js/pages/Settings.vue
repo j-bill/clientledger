@@ -50,6 +50,12 @@
 								:label="$t('pages.settings.vatId')"
 								:icon="Hash"
 							/>
+							<ui-input
+								v-model="settings.company_tax_number"
+								:label="$t('pages.settings.taxNumber')"
+								:icon="Hash"
+								:hint="$t('pages.settings.taxNumberHint')"
+							/>
 						</div>
 
 						<hr class="my-6 border-ink-700/60" />
@@ -80,6 +86,12 @@
 								:icon="Building2"
 								wrapper-class="md:col-span-2"
 							/>
+							<ui-input
+								v-model="settings.company_country_code"
+								:label="$t('pages.settings.countryCode')"
+								:hint="$t('pages.settings.countryCodeHint')"
+								maxlength="2"
+							/>
 						</div>
 
 						<hr class="my-6 border-ink-700/60" />
@@ -95,6 +107,19 @@
 							rows="4"
 							:hint="$t('pages.settings.bankInfoHint')"
 						/>
+
+						<div class="mt-4 grid grid-cols-1 gap-4 md:grid-cols-3">
+							<ui-input
+								v-model="settings.company_iban"
+								:label="$t('pages.settings.iban')"
+								:hint="$t('pages.settings.ibanHint')"
+								wrapper-class="md:col-span-2"
+							/>
+							<ui-input
+								v-model="settings.company_bic"
+								:label="$t('pages.settings.bic')"
+							/>
+						</div>
 
 						<hr class="my-6 border-ink-700/60" />
 
@@ -193,6 +218,11 @@
 								type="number"
 								step="0.01"
 								:hint="$t('pages.settings.taxRateHint')"
+							/>
+							<ui-switch
+								v-model="settings.company_small_business"
+								:label="$t('pages.settings.smallBusiness')"
+								:hint="$t('pages.settings.smallBusinessHint')"
 							/>
 						</div>
 
@@ -690,6 +720,11 @@ export default {
 				company_vat_id: '',
 				company_website: '',
 				company_bank_info: '',
+				company_tax_number: '',
+				company_country_code: 'DE',
+				company_iban: '',
+				company_bic: '',
+				company_small_business: false,
 
 				// Localization
 				language: 'en',

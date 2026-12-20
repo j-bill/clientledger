@@ -75,6 +75,12 @@ class Invoice extends Model
     public static function currentTaxRate(): float
     {
         return once(function (): float {
+            // Kleinunternehmer (§ 19 UStG) charge no VAT, same rule as InvoiceCalculation
+            $smallBusiness = Setting::where('key', 'company_small_business')->value('value');
+            if (in_array($smallBusiness, ['1', 'true'], true)) {
+                return 0.0;
+            }
+
             $raw = Setting::where('key', 'tax_rate')->value('value');
 
             return is_numeric($raw) ? (float) $raw : 0.0;

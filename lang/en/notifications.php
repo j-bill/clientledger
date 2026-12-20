@@ -42,5 +42,6 @@ return [
         'payment_terms' => 'Payment Terms',
         'page' => 'Page',
         'of' => 'of',
+        'small_business_note' => 'Small business under § 19 UStG (German VAT Act): no VAT charged.',
     ],
 ];

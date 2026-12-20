@@ -406,7 +406,7 @@ class WorkLogTest extends TestCase
             ->putJson("/api/worklogs/{$workLog->id}", ['user_id' => $other->id])
             ->assertStatus(403);
 
-        $this->assertEquals($this->user->id, $workLog->fresh()->user_id);
+        $this->assertEquals($this->user->id, $workLog->fresh()?->user_id);
     }
 
     private function assignedProject(): Project

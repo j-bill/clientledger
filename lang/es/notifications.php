@@ -42,5 +42,6 @@ return [
         'payment_terms' => 'Términos de pago',
         'page' => 'Página',
         'of' => 'de',
+        'small_business_note' => 'Pequeña empresa según el § 19 UStG (ley alemana del IVA): IVA no aplicado.',
     ],
 ];

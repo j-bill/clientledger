@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Exceptions\EInvoiceException;
 use App\Models\Customer;
 use App\Models\Invoice;
 use App\Models\Project;
@@ -236,14 +237,17 @@ class InvoiceController extends Controller
      */
     public function generatePdf(Invoice $invoice): JsonResponse
     {
-        // Delete old PDF if it exists
-        if ($invoice->pdf_path) {
-            Storage::delete($invoice->pdf_path);
+        // Generate and save the hybrid e-invoice PDF; the old file stays until this succeeded
+        try {
+            $pdfPath = app(InvoicePdfGenerator::class)->saveToStorage($invoice);
+        } catch (EInvoiceException $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
         }
 
-        // Generate and save PDF to filesystem
-        $pdfGenerator = new InvoicePdfGenerator;
-        $pdfPath = $pdfGenerator->saveToStorage($invoice);
+        // Delete the old PDF if it lived under another name
+        if ($invoice->pdf_path && $invoice->pdf_path !== $pdfPath) {
+            Storage::delete($invoice->pdf_path);
+        }
         $invoice->update(['pdf_path' => $pdfPath]);
 
         return response()->json([

@@ -433,6 +433,9 @@ class InvoiceTest extends TestCase
     public function test_admin_can_generate_invoice_pdf(): void
     {
         Pdf::fake();
+        // The stored PDF carries an EN16931 e-invoice, which needs a tax category and a seller tax ID
+        Setting::create(['key' => 'tax_rate', 'value' => '19']);
+        Setting::create(['key' => 'company_vat_id', 'value' => 'DE123456789']);
 
         $invoice = Invoice::factory()->create(['customer_id' => $this->customer->id]);
 
@@ -440,6 +443,7 @@ class InvoiceTest extends TestCase
             ->postJson("/api/invoices/{$invoice->id}/generate-pdf");
 
         $response->assertStatus(200);
+        Storage::assertExists((string) $invoice->fresh()?->pdf_path);
     }
 
     public function test_admin_can_view_invoice_pdf(): void

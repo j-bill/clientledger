@@ -42,5 +42,6 @@ return [
         'payment_terms' => 'Conditions de paiement',
         'page' => 'Page',
         'of' => 'sur',
+        'small_business_note' => 'Petite entreprise selon le § 19 UStG (loi allemande sur la TVA) : TVA non facturée.',
     ],
 ];

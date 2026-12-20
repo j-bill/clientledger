@@ -22,6 +22,12 @@ class SettingsSeeder extends Seeder
             'company_address_city' => 'Berlin',
             'company_bank_info' => "Bank: Deutsche Bank\nIBAN: DE89 3704 0044 0532 0130 00\nBIC/SWIFT: DEUTDEFF\nAccount Holder: ClientLedger Solutions GmbH",
             'company_logo' => '',
+            // Structured e-invoice (ZUGFeRD) fields, fake data
+            'company_country_code' => 'DE',
+            'company_tax_number' => '30/123/45678',
+            'company_iban' => 'DE89370400440532013000',
+            'company_bic' => 'DEUTDEFF',
+            'company_small_business' => '0',
 
             // Financial & Invoice Settings
             'currency_symbol' => '€',

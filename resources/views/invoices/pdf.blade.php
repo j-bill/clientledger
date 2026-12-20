@@ -271,15 +271,8 @@
         </div>
         @endif
 
-        @php
-            // Group work logs by project
-            $workLogsByProject = $invoice->workLogs->groupBy(function($workLog) {
-                return $workLog->project->name ?? 'Ungrouped';
-            });
-            $totalAmount = 0;
-        @endphp
-
-        @forelse($workLogsByProject as $projectName => $projectWorkLogs)
+        {{-- Lines and totals come from App\Services\InvoiceCalculation (same figures as the e-invoice XML) --}}
+        @forelse($calculation->workLogGroups as $projectName => $projectLines)
         <div class="project-section">
             <div class="project-name">{{ $projectName }}</div>
             
@@ -297,13 +290,8 @@
                     </tr>
                 </thead>
                 <tbody>
-                    @php $projectTotal = 0; @endphp
-                    @foreach($projectWorkLogs as $workLog)
-                    @php 
-                        $lineTotal = ($workLog->hourly_rate ?? 0) * ($workLog->hours_worked ?? 0);
-                        $projectTotal += $lineTotal;
-                        $totalAmount += $lineTotal;
-                    @endphp
+                    @foreach($projectLines as $line)
+                    @php $workLog = $line['work_log']; @endphp
                     <tr>
                         <td>
                             @php
@@ -336,25 +324,25 @@
                         <td>{{ $workLog->user->name ?? 'N/A' }}</td>
                         @endif
                         <td>{!! nl2br(e($workLog->description ?? '-')) !!}</td>
-                        <td style="text-align: right">{{ $currency_symbol }}{{ number_format($workLog->hourly_rate ?? 0, 2) }}</td>
-                        <td style="text-align: right">{{ number_format($workLog->hours_worked ?? 0, 2) }}</td>
-                        <td style="text-align: right">{{ $currency_symbol }}{{ number_format($lineTotal, 2) }}</td>
+                        <td style="text-align: right">{{ $currency_symbol }}{{ number_format($line['rate'], 2) }}</td>
+                        <td style="text-align: right">{{ number_format($line['hours'], 2) }}</td>
+                        <td style="text-align: right">{{ $currency_symbol }}{{ number_format($line['total'], 2) }}</td>
                     </tr>
                     @endforeach
                 </tbody>
             </table>
 
             <div class="project-total">
-                {{ __('notifications.invoice.project_total') }}: {{ $currency_symbol }}{{ number_format($projectTotal, 2) }}
+                {{ __('notifications.invoice.project_total') }}: {{ $currency_symbol }}{{ number_format(\App\Services\InvoiceCalculation::sum($projectLines), 2) }}
             </div>
         </div>
         @empty
-        @if($invoice->items->isEmpty())
+        @if($calculation->items === [])
         <p>{{ __('notifications.invoice.no_work_logs_found') }}</p>
         @endif
         @endforelse
 
-        @if($invoice->items->isNotEmpty())
+        @if($calculation->items !== [])
         <div class="project-section">
             <div class="project-name">{{ __('notifications.invoice.additional_items') }}</div>
 
@@ -368,41 +356,41 @@
                     </tr>
                 </thead>
                 <tbody>
-                    @php $itemsTotal = 0; @endphp
-                    @foreach($invoice->items as $item)
-                    @php
-                        $lineTotal = ($item->quantity ?? 0) * ($item->unit_price ?? 0);
-                        $itemsTotal += $lineTotal;
-                        $totalAmount += $lineTotal;
-                    @endphp
+                    @foreach($calculation->items as $line)
                     <tr>
-                        <td>{!! nl2br(e($item->description)) !!}</td>
-                        <td style="text-align: right">{{ $currency_symbol }}{{ number_format($item->unit_price ?? 0, 2) }}</td>
-                        <td style="text-align: right">{{ number_format($item->quantity ?? 0, 2) }}</td>
-                        <td style="text-align: right">{{ $currency_symbol }}{{ number_format($lineTotal, 2) }}</td>
+                        <td>{!! nl2br(e($line['item']->description)) !!}</td>
+                        <td style="text-align: right">{{ $currency_symbol }}{{ number_format($line['unit_price'], 2) }}</td>
+                        <td style="text-align: right">{{ number_format($line['quantity'], 2) }}</td>
+                        <td style="text-align: right">{{ $currency_symbol }}{{ number_format($line['total'], 2) }}</td>
                     </tr>
                     @endforeach
                 </tbody>
             </table>
 
             <div class="project-total">
-                {{ __('notifications.invoice.items_total') }}: {{ $currency_symbol }}{{ number_format($itemsTotal, 2) }}
+                {{ __('notifications.invoice.items_total') }}: {{ $currency_symbol }}{{ number_format(\App\Services\InvoiceCalculation::sum($calculation->items), 2) }}
             </div>
         </div>
         @endif
 
         <div style="margin-top: 30px;">
             <div style="text-align: right; margin-bottom: 10px;">
-                <strong>{{ __('notifications.invoice.subtotal') }}: {{ $currency_symbol }}{{ number_format($totalAmount, 2) }}</strong>
+                <strong>{{ __('notifications.invoice.subtotal') }}: {{ $currency_symbol }}{{ number_format($calculation->net, 2) }}</strong>
             </div>
             <div style="text-align: right; margin-bottom: 10px; font-size: 11px;">
-                {{ __('notifications.invoice.tax') }} ({{ number_format($tax_rate, 2) }}%): {{ $currency_symbol }}{{ number_format($totalAmount * ($tax_rate / 100), 2) }}
+                {{ __('notifications.invoice.tax') }} ({{ number_format($calculation->taxRate, 2) }}%): {{ $currency_symbol }}{{ number_format($calculation->tax, 2) }}
             </div>
         </div>
 
         <div class="invoice-total">
-            {{ __('notifications.invoice.total') }}: {{ $currency_symbol }}{{ number_format($totalAmount + ($totalAmount * ($tax_rate / 100)), 2) }}
+            {{ __('notifications.invoice.total') }}: {{ $currency_symbol }}{{ number_format($calculation->gross, 2) }}
         </div>
+
+        @if($calculation->smallBusiness)
+        <div class="payment-terms">
+            {{ __('notifications.invoice.small_business_note') }}
+        </div>
+        @endif
 
         @if($company['invoice_payment_terms'] ?? false)
         <div class="payment-terms">

@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Exceptions\EInvoiceException;
 use App\Models\Customer;
 use App\Models\Invoice;
 use App\Models\InvoiceItem;
@@ -10,6 +11,7 @@ use App\Models\Setting;
 use App\Models\User;
 use App\Models\WorkLog;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Support\Facades\Storage;
 use Spatie\Browsershot\Browsershot;
 use Spatie\LaravelPdf\Enums\Format;
 use Spatie\LaravelPdf\Enums\Unit;
@@ -50,6 +52,17 @@ class InvoicePdfGenerator
      */
     public function generate(Invoice $invoice, array $settingsOverrides = []): PdfBuilder
     {
+        return $this->render($invoice, $this->prepare($invoice, $settingsOverrides));
+    }
+
+    /**
+     * Load settings and invoice relations, apply customer-level overrides
+     *
+     * @param  array<string, mixed>  $settingsOverrides
+     * @return array<string, mixed>
+     */
+    private function prepare(Invoice $invoice, array $settingsOverrides = []): array
+    {
         // Load all settings
         $settings = array_merge($this->getSettings(), $settingsOverrides);
 
@@ -59,19 +72,12 @@ class InvoicePdfGenerator
             app()->setLocale($language);
         }
 
-        // Get tax rate from settings
-        $taxRateSetting = $settings['tax_rate'] ?? 0;
-        $taxRate = is_numeric($taxRateSetting) ? floatval($taxRateSetting) : 0.0;
-
-        // Check if we have multiple users
-        $userCount = User::count();
-
         // Load invoice with related data and order work logs by ID.
         // Unsaved invoices (e.g. preview samples) already carry their relations.
         if ($invoice->exists) {
             $invoice->load(['customer', 'items', 'workLogs' => function (BelongsToMany $query) {
                 $query->orderBy('id', 'asc');
-            }]);
+            }, 'workLogs.project']);
         }
 
         // Override global settings with customer-level values if set
@@ -84,14 +90,22 @@ class InvoicePdfGenerator
             }
         }
 
+        return $settings;
+    }
+
+    /**
+     * @param  array<string, mixed>  $settings  prepared settings
+     */
+    private function render(Invoice $invoice, array $settings, ?InvoiceCalculation $calculation = null): PdfBuilder
+    {
         // Prepare invoice data with translations
         $data = [
             'invoice' => $invoice,
             'company' => $settings,
             'currency_symbol' => $settings['currency_symbol'] ?? '$',
             'date_format' => $settings['date_format'] ?? 'DD/MM/YYYY',
-            'tax_rate' => $taxRate,
-            'multiple_users' => $userCount > 1,
+            'calculation' => $calculation ?? InvoiceCalculation::for($invoice, $settings),
+            'multiple_users' => User::count() > 1,
             'appearance' => $this->resolveAppearance($settings),
         ];
 
@@ -196,7 +210,13 @@ class InvoicePdfGenerator
     }
 
     /**
-     * Save PDF to Laravel storage (for permanent storage)
+     * Save PDF to Laravel storage (for permanent storage).
+     *
+     * The stored PDF is the hybrid ZUGFeRD/Factur-X file (EN16931 XML
+     * embedded); every route that serves the stored PDF gets it. On-the-fly
+     * renders (stream, download fallback, preview) stay plain PDFs.
+     *
+     * @throws EInvoiceException when settings cannot produce a valid e-invoice
      */
     public function saveToStorage(Invoice $invoice): string
     {
@@ -205,9 +225,15 @@ class InvoicePdfGenerator
 
         $defaultDisk = config('filesystems.default');
 
-        $this->generate($invoice)
-            ->disk(is_string($defaultDisk) ? $defaultDisk : 'local')
-            ->save($path);
+        $settings = $this->prepare($invoice);
+        $calculation = InvoiceCalculation::for($invoice, $settings);
+        $eInvoice = app(EInvoice::class);
+        // XML first: a settings problem fails before Chrome is started
+        $xml = $eInvoice->buildXml($invoice, $settings, $calculation);
+        $pdf = $this->render($invoice, $settings, $calculation)->generatePdfContent();
+
+        Storage::disk(is_string($defaultDisk) ? $defaultDisk : 'local')
+            ->put($path, $eInvoice->embed($pdf, $xml));
 
         return $path;
     }

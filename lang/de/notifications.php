@@ -42,5 +42,6 @@ return [
         'payment_terms' => 'Zahlungsbedingungen',
         'page' => 'Seite',
         'of' => 'von',
+        'small_business_note' => 'Gemäß § 19 UStG (Kleinunternehmerregelung) wird keine Umsatzsteuer berechnet.',
     ],
 ];

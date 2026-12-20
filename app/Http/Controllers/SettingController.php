@@ -6,8 +6,10 @@ use App\Helpers\LanguageHelper;
 use App\Helpers\SettingsHelper;
 use App\Models\Setting;
 use App\Services\InvoicePdfGenerator;
+use App\Support\CountryCode;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Validator;
 use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 
 class SettingController extends Controller
@@ -100,7 +102,29 @@ class SettingController extends Controller
      */
     public function saveBatch(Request $request): JsonResponse
     {
-        $data = $request->all();
+        $data = $this->normalizeEInvoiceSettings($request->all());
+
+        $validator = Validator::make($data, [
+            'company_country_code' => ['sometimes', 'nullable', 'string', function (string $attribute, mixed $value, \Closure $fail): void {
+                if (is_string($value) && $value !== '' && ! CountryCode::isValid($value)) {
+                    $fail('Country code must be an ISO 3166-1 alpha-2 code, e.g. DE.');
+                }
+            }],
+            'company_tax_number' => 'sometimes|nullable|string|max:50',
+            'company_iban' => ['sometimes', 'nullable', 'string', function (string $attribute, mixed $value, \Closure $fail): void {
+                if (is_string($value) && $value !== '' && ! self::isValidIban($value)) {
+                    $fail('IBAN is not valid.');
+                }
+            }],
+            'company_bic' => ['sometimes', 'nullable', 'string', 'regex:/^[A-Z]{6}[A-Z0-9]{2}([A-Z0-9]{3})?$/'],
+            'company_small_business' => 'sometimes|nullable|boolean',
+        ]);
+        if ($validator->fails()) {
+            return response()->json([
+                'message' => $validator->errors()->first(),
+                'errors' => $validator->errors(),
+            ], 422);
+        }
 
         try {
             // Upsert all settings
@@ -171,6 +195,46 @@ class SettingController extends Controller
                 'error' => $e->getMessage(),
             ], 500);
         }
+    }
+
+    /**
+     * Upper-case and strip spaces from the structured e-invoice fields
+     *
+     * @param  array<mixed>  $data
+     * @return array<mixed>
+     */
+    private function normalizeEInvoiceSettings(array $data): array
+    {
+        foreach (['company_country_code', 'company_iban', 'company_bic'] as $key) {
+            if (isset($data[$key]) && is_string($data[$key])) {
+                $data[$key] = strtoupper(str_replace(' ', '', $data[$key]));
+            }
+        }
+
+        return $data;
+    }
+
+    /**
+     * IBAN format plus ISO 13616 mod-97 checksum
+     */
+    private static function isValidIban(string $iban): bool
+    {
+        if (! preg_match('/^[A-Z]{2}[0-9]{2}[A-Z0-9]{11,30}$/', $iban)) {
+            return false;
+        }
+
+        $digits = '';
+        foreach (str_split(substr($iban, 4).substr($iban, 0, 4)) as $char) {
+            $digits .= ctype_alpha($char) ? (string) (ord($char) - 55) : $char;
+        }
+
+        // Piecewise mod 97, the number is far too long for an int
+        $remainder = 0;
+        foreach (str_split($digits, 7) as $chunk) {
+            $remainder = (int) ($remainder.$chunk) % 97;
+        }
+
+        return $remainder === 1;
     }
 
     /**

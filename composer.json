@@ -9,6 +9,7 @@
         "adminintelligence/laravel-log-shipper": "^1.4",
         "bacon/bacon-qr-code": "^3.0",
         "fakerphp/faker": "^1.23",
+        "horstoeko/zugferd": "^1.0",
         "laravel/ai": "^0.9.1",
         "laravel/framework": "^13.0",
         "laravel/mcp": "^1.2.1",
